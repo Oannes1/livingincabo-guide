@@ -61,17 +61,22 @@ export function checkForSpam(
   return { ok: true };
 }
 
+// Flags keyboard-mash text like "HsqYdClynkrkba". It looks at one word at a
+// time: the old version glued every word together first, so a normal sentence
+// ("...budget planner plan...") tripped the consonant rule and real leads were
+// dropped while the visitor saw a thank you.
 function isGibberish(text: string): boolean {
-  if (text.length < 3) return false;
-  const letters = text.replace(/[^a-zA-Z]/g, "");
-  if (letters.length < 3) return false;
+  const words = text.split(/[^a-zA-Z]+/).filter((w) => w.length >= 8);
+  if (words.length === 0) return false;
 
-  const vowels = letters.replace(/[^aeiouAEIOU]/g, "").length;
-  if (vowels / letters.length < 0.15) return true;
+  const bad = words.filter((w) => {
+    const vowels = w.replace(/[^aeiouyAEIOUY]/g, "").length;
+    if (vowels / w.length < 0.15) return true;
+    if (/[^aeiouy]{7,}/i.test(w)) return true;
+    if (/[a-z][A-Z][a-z][A-Z]/.test(w)) return true;
+    return false;
+  });
 
-  if (/[^aeiouAEIOU\s]{5,}/i.test(letters)) return true;
-
-  if (/[a-z][A-Z][a-z][A-Z]/.test(text)) return true;
-
-  return false;
+  // One odd word (a surname, a street, a product name) is not spam.
+  return bad.length >= 2 || (words.length === 1 && bad.length === 1);
 }
